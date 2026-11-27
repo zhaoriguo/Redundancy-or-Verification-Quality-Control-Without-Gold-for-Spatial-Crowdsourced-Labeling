@@ -1,4 +1,4 @@
-\documentclass[journal]{IEEEtran}
+\documentclass[journal,onecolumn]{IEEEtran}
 \usepackage[T1]{fontenc}
 \usepackage{mathptmx}
 \usepackage{amsmath,amssymb,amsthm}
@@ -8,7 +8,7 @@
 \usepackage{url}
 \usepackage{xr-hyper}
 \usepackage[hidelinks]{hyperref}
-\usepackage{stfloats,placeins}
+\usepackage{stfloats,placeins,float}
 \graphicspath{{figures/}}
 \setlength{\textfloatsep}{10pt plus 2pt minus 2pt}
 \setlength{\floatsep}{8pt plus 2pt minus 2pt}
@@ -37,7 +37,16 @@
 \newcommand{\ReVO}{\textsc{ReVO}}
 \newcommand{\QRP}{\textsc{QRP}}
 
-\externaldocument[main-]{main}
+\makeatletter
+\newcommand*{\addFileDependency}[1]{%
+  \typeout{(#1)}\@addtofilelist{#1}%
+  \IfFileExists{#1}{}{\typeout{No file #1.}}}
+\makeatother
+\newcommand*{\myexternaldocument}[2][]{%
+  \externaldocument[#1]{#2}%
+  \addFileDependency{#2.tex}%
+  \addFileDependency{#2.aux}}
+\myexternaldocument[main-]{main}
 \renewcommand{\thesection}{S\arabic{section}}
 \renewcommand{\thetable}{S\arabic{table}}
 \renewcommand{\thefigure}{S\arabic{figure}}
@@ -85,41 +94,88 @@ All assignment baselines receive agreement with the task's majority in place of 
 
 \textbf{LMCrowd.} Tasks are selected by the entropy of their vote shares; verified labels replace the task labels and are not used to update worker estimates. The paper does not specify its model of dependence between tasks; we treat tasks as independent.
 
-\section{Additional Tables}
+\section{Datasets and Planning Time}
 
-\begin{table}[!t]
-\centering\footnotesize
+\begin{table}[H]
+\centering\small
 \caption{Label sets: classes, worker profiles, and mean one-coin accuracy of the profiles.}
 \label{tab:data}
 \input{generated/tab_data.tex}
 \end{table}
 
-\begin{table}[!t]
-\centering\footnotesize\setlength{\tabcolsep}{3pt}
+\begin{table}[H]
+\centering\small
+\caption{Planning time per round (seconds, development sets, travel rate 1).}
+\label{tab:scale}
+\input{generated/tab_scale.tex}
+\end{table}
+
+\section{Additional Experimental Results}
+
+\begin{table}[H]
+\centering\small\setlength{\tabcolsep}{3pt}
 \caption{Theorem~\ref{main-thm:affine} on real label sets: slope of the agreement rate on true accuracy, predicted slope, and mean absolute error of the predicted agreement rate against reading agreement as accuracy.}
 \label{tab:real}
 \input{generated/tab_real.tex}
 \end{table}
 
-\begin{table}[!t]
-\centering\footnotesize
+\begin{table}[H]
+\centering\small
 \caption{Table~\ref{main-tab:literature} under majority vote for \ReVO{} and each baseline's own output rule.}
 \label{tab:literatureown}
 \input{generated/tab_literature_own.tex}
 \end{table}
 
-\begin{table}[!t]
-\centering\footnotesize
+\begin{table}[H]
+\centering\small
 \caption{Ablation of the two-answer look-ahead (budget of three units per task; fresh seeds).}
 \label{tab:lookahead}
 \input{generated/tab_lookahead.tex}
 \end{table}
 
-\begin{table}[!t]
-\centering\footnotesize
+\begin{table}[H]
+\centering\small
 \caption{Table~\ref{main-tab:adaptive} under majority vote (verified tasks set to the truth).}
 \label{tab:adaptivemv}
 \input{generated/tab_adaptive_mv.tex}
+\end{table}
+
+\subsection{Verification under the original output rules}
+
+\begin{table}[H]
+\centering\small
+\caption{As Table~\ref{main-tab:verify}, with majority vote for our method and each baseline's own output rule.}
+\label{tab:verifyown}
+\input{generated/tab_verify_own.tex}
+\end{table}
+
+\subsection{Additional budgets and city layouts}
+
+\begin{table}[H]
+\centering\small\setlength{\tabcolsep}{2pt}
+\caption{\ReVO{} at budgets of two (top) and four (bottom) units per task.}
+\label{tab:budget}
+\input{generated/tab_adaptive_b2.tex}
+
+\vspace{4pt}
+\input{generated/tab_adaptive_b4.tex}
+\end{table}
+
+\begin{table}[H]
+\centering\small\setlength{\tabcolsep}{2pt}
+\caption{\ReVO{} on Foursquare layouts, New York (top) and Tokyo (bottom); budget of three units per task.}
+\label{tab:city}
+\input{generated/tab_adaptive_nyc.tex}
+
+\vspace{4pt}
+\input{generated/tab_adaptive_tky.tex}
+\end{table}
+
+\begin{table}[H]
+\centering\small\setlength{\tabcolsep}{2pt}
+\caption{Travel-inclusive budgets on the New York layout ($\rho$ per km; budget $3+3\rho$ per task).}
+\label{tab:travelnyc}
+\input{generated/tab_travel_nyc.tex}
 \end{table}
 
 \end{document}
