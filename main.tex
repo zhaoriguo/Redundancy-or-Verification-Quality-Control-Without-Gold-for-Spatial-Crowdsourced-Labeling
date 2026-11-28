@@ -51,11 +51,12 @@
 
 \title{Redundancy or Verification? Quality Control Without Gold for Spatial Crowdsourced Labeling}
 \author{Author~One, Author~Two% TODO: authors and affiliations
-\thanks{Manuscript draft, 2026-11-27.}}
+\thanks{Manuscript draft, 2026-11-28.}}
 \maketitle
 
 \begin{abstract}
-Spatial crowdsourcing platforms control label quality by redundancy: several workers travel to the same task and their answers are aggregated. Recent quality-aware methods learn which workers are reliable, but they assume that a quality signal is observed after each assignment. For labeling tasks no such signal exists; the only feedback is whether a worker agrees with the peers who answered the same task. We first characterise this feedback. We prove that the expected agreement of a worker is an affine function of its accuracy whose slope and intercept are set by its peers alone, so the signal is inflated for poor workers, compressed for everyone, and uninformative among unreliable peers; on \RealN{} real crowdsourced label sets the slope of agreement on accuracy is \RealSlope{} against \RealSlopePred{} predicted, where an unbiased signal would give one. Replacing gold feedback by agreement costs four different assignment methods \FbGoldLo{} to \FbGoldHi{} accuracy points, and a partner-aware estimator does not recover the loss, because the loss is one of information, not of estimation. This motivates a second instrument: a small budget of expert verifications. We show that verifying the least certain tasks and calibrating the workers who answered them beats the fixed-probability audits of recent work, and that the break-even price of one expert verification lies between ten and fifteen crowd answers: when experts cost up to ten answers, one answer per task plus verification beats the standard design of three answers per task at equal budget. Finally we propose \ReVO{}, a planner that treats verification as an option on every task and uses a single shadow price to decide how many workers to send, whom, and what to verify. With no design choice and no tunable parameter, \ReVO{} improves on three answers without verification by \AdPlainLo{} to \AdPlainHi{} accuracy points at equal budget across expert costs from 3 to 20 crowd answers, matches the best fixed design chosen in hindsight when experts are cheap and exceeds it by up to \AdBestHi{} points when they are expensive, while workers travel one third to three quarters less. At equal budget it is also more accurate than two recent verification methods given their best number of answers per task, and its advantage holds when real answers are replayed instead of simulated. We explain why pricing can beat every fixed design: the relaxation mixes designs across tasks and attains the concave envelope of the fixed-design frontier. When workers are paid for travel, the advantage of \ReVO{} over three answers per task grows with the travel rate, because redundancy is exactly what makes workers travel.
+When a worker reports the state of a site, a platform can pay for another visit or ask an expert to verify the report. These purchases supply different evidence. Another vote can resolve disagreement, but agreement with nearby workers can reward an incorrect answer. We show that, under a one-coin worker model, expected agreement is affine in worker accuracy, with a slope determined by the other voters. Across \RealN{} real label sets, the observed mean slope is \RealSlope{}, close to the predicted \RealSlopePred{}. We derive the expert price at which one report plus selective verification matches three reports, then use the value of keeping the verification option open to plan worker trips. Each round, \ReVO{} prices additional visits, dispatches feasible workers, and spends the remaining allocation on the least certain reports. At a budget of three crowd answers per task, \ReVO{} improves accuracy over three unverified answers by \AdPlainLo{}--\AdPlainHi{} percentage points across six expert prices. Against the best fixed design selected in hindsight, the paired intervals exclude zero at the three highest prices. On replayed human answers, gains over three unverified answers persist at all three tested prices. Cheap experts combined with clustered or drifting worker quality mark a failure case: the planner can buy too many visits.
+
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -65,50 +66,47 @@ Spatial crowdsourcing, quality control, truth inference, expert verification, ta
 % =====================================================================
 \section{Introduction}
 
-In spatial crowdsourcing, workers travel to a location and report what they find: whether a shop is open, which category a road sign belongs to, the state of a facility~\cite{tong2020survey}. The report is a categorical label, workers differ in reliability, and the platform never observes the true label. The standard remedy is \emph{redundancy}. Several workers are sent to the same task and their answers are aggregated~\cite{dawid1979,zheng2017truth}. In a spatial setting redundancy is expensive in a specific way: every additional answer is an additional trip.
+A city updating its map sends a worker to check whether a facility is open. A second worker can catch a mistaken report, but a nearby worker who misreads the same sign may repeat the error. An expert can check the submitted report remotely, but the same money might pay for several more visits. Which purchase will produce more correct labels across the map?
 
-A recent line of work makes assignment quality-aware by learning worker quality online, typically with bandits: Thompson sampling in PCQ-SP~\cite{fan2026pcqsp}, adversarial bandits in IMNS~\cite{wang2026imns}, reliability scores in STA-NIM~\cite{zhang2026stanim}. These methods share one assumption: after a worker serves a task, the platform \emph{observes} a quality signal (on-time completion, a self-reported quality value, a requester rating). For labeling tasks this assumption fails. There is no ground truth to compare an answer with. What the platform can compute is whether the answer agrees with the majority of the answers to the same task, and that majority is formed by the very workers whose quality is in question.
+Consider the five sites in Fig.~\ref{fig:intro}. Workers independently answer a binary question correctly with probability $0.7$. Fifteen visits buy three answers per site, giving majority accuracy $0.7^3+3(0.7)^2(0.3)=0.784$. If an expert check costs five visits, the same budget buys one visit per site and two perfect checks. The expected fraction correct becomes $(2+3\times0.7)/5=0.82$. All sites in this example are equally uncertain. With heterogeneous workers, the platform must also decide \emph{where} to spend the checks.
 
-This paper asks three questions.
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\linewidth]{fig_intro}
+\caption{An equal-budget choice for five binary reports. Storefronts are sites, dots are crowd visits, and diamonds are perfect remote checks. The percentages are expected accuracies under independent workers of accuracy $0.7$.}\label{fig:intro}
+\end{figure}
 
-\emph{What does peer agreement measure?} We prove (Theorem~\ref{thm:affine}) that the expected agreement of a worker with accuracy $p$ is $\beta+\gamma p$, where $\beta$ and $\gamma$ depend only on the worker's peers. Three consequences follow. A worker who answers at random still scores well above chance, because its own vote is part of the majority. Differences between workers are compressed by the factor $\gamma<1$. And when the peers are uninformative, $\gamma=0$: among random peers every worker receives the same expected feedback (\BlindTwo{} for two classes), whatever its accuracy. Because peers are determined by who is near the same task, the bias is spatially confounded: a random worker in a region of poor workers can outrank a competent worker in a region of good ones (Proposition~\ref{prop:region}). We validate the affine law on \RealN{} real label sets without any simulator.
+That decision requires a measure of reliability. Spatial assignment methods learn from feedback after a worker finishes a task~\cite{fan2026pcqsp,wang2026imns,zhang2026stanim}. For an unverified label, the platform observes votes and locations but cannot score a vote against the truth. Agreement with the local majority is easy to compute. Its meaning changes with the team: among two independent random peers, even a perfect binary worker agrees with the three-person majority only three quarters of the time. A random worker in the same team receives the same expected score. Recruiting nearby workers makes the composition of the team a geographic as well as a statistical choice.
 
-\emph{How much does the missing gold cost, and can a better estimator recover it?} Replacing gold feedback by agreement lowers the accuracy of PCQ-SP, IMNS, STA and a fourth planner by \FbGoldLo{} to \FbGoldHi{} points, significantly in \FbGoldSig{} of \FbCells{} settings. A partner-aware estimator, which inverts the affine law through belief propagation, is significantly better than raw agreement in only \FbCorrSig{} of \FbCells{} settings and worse in \FbCorrNeg{}. A Fisher-information calculation explains both facts: among peers of similar quality, agreement already carries most of the information any gold-free estimator could use, and that information is a small fraction of what one gold label provides.
+A paid check changes both decisions. It resolves the current task and supplies an observed outcome for each worker who visited it. It also changes what a further trip is worth \emph{before} anyone departs. If a task can be checked cheaply, another vote is valuable chiefly when it makes the platform confident enough to forgo that check. Our planner, Redundancy and Verification as an Option (\ReVO{}), builds this alternative into the assignment itself.
 
-\emph{If gold is that valuable, how should a platform buy it?} We let the platform pay an expert to verify a submitted answer. One verification fixes a task and, at the same time, is a gold observation on every worker who answered it. We show that verifying the least certain tasks beats the fixed-probability audits of TDSG~\cite{ouyang2026tdsg}, whose authors list uncertainty-aware verification as future work, and beats entropy-based selection that does not calibrate workers~\cite{zhang2025lmcrowd} when many workers are unreliable. More importantly, verification changes how much redundancy is worth buying. With one answer per task and the rest of the budget spent on verification, accuracy at equal cost exceeds that of three answers per task as long as an expert costs at most about ten crowd answers, and workers travel a quarter of the distance.
+\begin{itemize}
+\item \textbf{Measure the information in agreement.} Theorem~\ref{thm:affine} separates a worker's accuracy from the effect of its peers. We test the predicted slopes on \RealN{} human label sets and measure the feedback loss within four assignment methods.
+\item \textbf{Locate the budget crossover.} Theorem~\ref{prop:frontier} gives the break-even price of verification under homogeneous voting. An exact enumeration with imperfect experts identifies when even checking every report cannot match three votes.
+\item \textbf{Plan visits and checks together.} Theorem~\ref{thm:price} values a proposed team by what the platform can do after seeing its votes. \ReVO{} uses this value to choose feasible visits under a shared verification budget. Held-out comparisons, real-answer replay, and stress tests measure the gain and identify settings where a fixed design wins.
+\end{itemize}
 
-The best mix of redundancy and verification depends on the expert cost and on worker quality, and a closed form for homogeneous workers predicts the break-even cost only to within its order of magnitude. A platform therefore cannot choose the design in advance. Our last contribution, \ReVO{} (Redundancy and Verification as an Option), removes the choice. With verification available at shadow price $\lambda$ per unit of budget, a task whose answers leave confidence $m$ is worth $\max(m,\,1-\lambda c_e)$: verification is an option that floors the value of every answered task. One price then decides whether another worker is worth sending, and the budget left over verifies the least confident tasks. \ReVO{} has no tunable parameter.
+\ReVO{} reuses the value-per-cost route insertion rule from our companion study~\cite{qrp}. Here the marginal value comes from the choice between accepting a crowd label and buying verification.
 
-\textbf{Contributions.}
-\begin{enumerate}
-\item A characterisation of peer-agreement feedback: the affine law, its information content relative to gold, regional rank inversion, and a partner-invariant identity (Section~\ref{sec:peer}), validated on \RealN{} real label sets.
-\item Evidence that the cost of having no gold is an information loss that estimators do not recover (Section~\ref{sec:exp-feedback}).
-\item An analysis of expert verification: the direct value of a verification, anchoring, and the redundancy--verification frontier with a closed-form break-even cost (Section~\ref{sec:verify}).
-\item \ReVO{}, a price-directed planner with an instance-wise upper bound and a mixing property that explains why it can beat every fixed design (Section~\ref{sec:revo}), confirmed on held-out environments, two real city layouts, three budget levels, harder worker pools, imperfect experts, travel-inclusive budgets and replayed real answers, and compared at equal budget with two verification methods of the literature (Section~\ref{sec:exp}).
-\item An analysis of the spatial cost of redundancy: with travel in the budget the break-even expert cost grows linearly with the travel rate, and pricing travel in \ReVO{} pays off when travel is a substantial share of the cost (Sections~\ref{sec:revo} and~\ref{sec:exp-travel}).
-\end{enumerate}
-
-\textbf{Relation to our companion paper.} The greedy value-per-cost insertion that orders worker--task legs is introduced in a companion manuscript on route planning with gold-trained worker models~\cite{qrp}. We reuse that rule and do not claim it. The contributions here concern the gold-free setting, verification, and the pricing of redundancy against verification.
-
-% =====================================================================
 \section{Related Work}
 
-\textbf{Quality-aware spatial crowdsourcing.} PCQ-SP~\cite{fan2026pcqsp} plans multi-task services by a distance-to-quality ratio with Thompson-sampled quality; IMNS~\cite{wang2026imns} selects workers with non-stationary quality by Exp3.M~\cite{uchiya2010exp3m}; STA-NIM~\cite{zhang2026stanim} scores workers by entropy-weighted reliability and distance; earlier work includes quality-aware online assignment~\cite{miao2020qaota}. All of them consume an observed quality signal. CrowdBwO~\cite{xiao2026crowdbwo} assumes gold-standard questions and notes that estimated gold from aggregation could replace them, without evaluating it. We study what that replacement does.
+\textbf{Spatial task assignment.} GeoCrowd formulates the matching of workers to nearby tasks~\cite{kazemi2012geocrowd}. Assignment studies quantify the effect of route constraints and the trade-off between reliability and spatial diversity~\cite{cheng2015rdbsc,cheng2018eval,tong2020survey}. In-route selection, task dependencies, and trajectory-aware coalitions place distinct constraints on which workers can serve a site~\cite{costa2018inroute,ni2020dependency,xie2024tca}. Prediction and human feedback can also change an assignment as work arrives~\cite{wu2024prediction,wu2025hitl}. These constraints determine whether a visit is feasible. Our question is what evidence that visit would buy.
 
-\textbf{Truth inference.} Aggregation of noisy labels goes back to Dawid and Skene~\cite{dawid1979}; one-coin models~\cite{demartini2012zencrowd,karger2011iterative} and spectral identification from agreement moments~\cite{dalvi2013aggregating} are closest to our model, and Zheng et al.~\cite{zheng2017truth} give an experimental survey. Bandit-based truth discovery for continuous sensing data~\cite{liu2024cmabdtd} estimates a worker's noise from repeated samples of the same quantity, which categorical labels do not offer. These works take the assignment as given. Our Theorem~\ref{thm:affine} concerns the \emph{feedback} that an assignment method receives, and its dependence on the assignment itself.
+\textbf{Learning worker quality.} Bounded bandits allocate a finite budget among workers with uncertain utility~\cite{tran2014bounded}. Quality-aware mobile assignment~\cite{miao2020qaota} and dynamic truth discovery~\cite{liu2024cmabdtd} make worker selection responsive to observed quality or repeated measurements. PCQ-SP~\cite{fan2026pcqsp}, IMNS~\cite{wang2026imns}, and STA-NIM~\cite{zhang2026stanim} offer three distinct assignment rules. We replace their usual feedback by majority agreement while holding each host rule fixed. This isolates a different uncertainty from the adversarial rewards addressed by Exp3.M~\cite{uchiya2010exp3m}: the identity of the other selected workers changes the expected score. Multi-workerset assignment also considers the time and expense of gold questions~\cite{xiao2026crowdbwo}.
 
-\textbf{Verification and gold injection.} TDSG~\cite{ouyang2026tdsg} verifies each task with a fixed probability and updates worker trust; an earlier mechanism audits worker effort rather than answers~\cite{huang2022truthdetection}. LMCrowd~\cite{zhang2025lmcrowd} selects tasks for an expensive annotator by answer-set entropy and updates only the task labels. LAGNN~\cite{ying2024lagnn} injects a small random fraction of true labels into the aggregator and states that it needs no instance selection; Liu et al.~\cite{liu2017expert} select instances for expert validation. Uncertainty sampling~\cite{lewis1994sequential} is the classical selection rule. None of these works prices verification against redundancy or lets the redundancy of a task depend on the verification option.
+\textbf{Inferring labels from a collected vote matrix.} Dawid--Skene estimates worker error rates and latent labels jointly~\cite{dawid1979}. Bayesian classifier combination, community models, and nonparametric priors share evidence across sparse worker histories~\cite{kim2012bcc,venanzi2014cbcc,moreno2015bnp}. Other models account for item difficulty, correlated workers, or detailed worker ability~\cite{whitehill2009glad,li2019correlation,chen2025ability}. Bipartite attention learns representations of sources and objects~\cite{liu2025bat}. For studying what the observations identify, one-coin inference and pairwise moments provide tractable starting points~\cite{demartini2012zencrowd,karger2011iterative,dalvi2013aggregating}. Following the empirical distinction between vote aggregation and data quality~\cite{zheng2017truth}, we use a common aggregator for the primary assignment comparison and report sensitivity to the output rule.
 
-% =====================================================================
+\textbf{Acquiring a trusted label.} Expert validation can correct selected labels~\cite{liu2017expert}, and a small set of trusted labels can propagate through a graph aggregator~\cite{ying2024lagnn}. Truth-detection mechanisms also use audits to influence worker effort~\cite{huang2022truthdetection,ouyang2026tdsg}. LMCrowd uses a paid model to relabel selected instances after collecting inexpensive predictions~\cite{zhang2025lmcrowd}. Classical uncertainty sampling ranks uncertain instances~\cite{lewis1994sequential}. Work on adaptive information acquisition formalizes how noisy observations change the value of the next query~\cite{golovin2010ec2,golovin2011adaptive}. In our setting the cheap labels have a route cost and must be purchased too. A feasible team therefore has to be valued before its votes and the need for an expert are known.
+
 \section{Problem}\label{sec:problem}
 
 \textbf{Tasks and workers.} A campaign has $T$ rounds. Round $t$ releases $w$ tasks; task $j$ has a location and an unknown true class $y_j\in\{1,\dots,K\}$. There are $n$ workers. In a round, a worker can answer at most $c$ tasks and travel at most a distance $L$; it moves to each task it serves. A task can receive at most $r_{\max}$ answers, from distinct workers. The answers of a round become known at the end of the round.
 
-\textbf{Worker model.} For analysis and for inference we use the one-coin model: worker $i$ answers correctly with probability $p_i$ and otherwise picks one of the $K-1$ wrong classes uniformly. The accuracies are unknown and no gold-labelled task is available. In the experiments, answers are generated from full confusion matrices of real workers, so the one-coin model is misspecified there.
+\textbf{Worker model.} For analysis we assume that reports are conditionally independent given the true class and worker accuracies. Inference uses the corresponding one-coin likelihood: worker $i$ answers correctly with probability $p_i$ and otherwise picks one of the $K-1$ wrong classes uniformly. The accuracies are unknown and no gold-labelled task is available. In the experiments, answers are generated from full confusion matrices of real workers, so the one-coin model is misspecified there.
 
 \textbf{Verification.} After a round the platform may send answered tasks to an expert. The expert returns the true class with probability $e$ and otherwise one of the other classes uniformly; $e$ is known to the platform. Unless stated otherwise $e=1$. An unanswered task cannot be verified: the expert checks what a worker submitted from the site.
 
-\textbf{Costs and objective.} A crowd answer costs one unit and a verification costs $c_e$ units. The platform has a budget $B=bN$ for the $N=Tw$ tasks. The objective is the expected number of tasks whose final label is correct, where a verified task is correct and the others are labelled by an aggregator. Travel is reported separately; the planners trade it off through a distance penalty in their ranking (Section~\ref{sec:revo}).
+\textbf{Costs and objective.} A crowd answer costs one unit and a verification costs $c_e$ units. The platform has a budget $B=bN$ for the $N=Tw$ tasks. The objective is the expected number of tasks whose final label is correct, under the final decision rule. In the default setting a checked task is correct. Section~\ref{sec:exp-expert} relaxes this assumption. Travel is reported separately; the planners trade it off through a distance penalty in their ranking (Section~\ref{sec:revo}).
 
 Setting $c_e=\infty$ gives the purely gold-free problem studied in Section~\ref{sec:peer}; $b=3$ with all budget on answers is the standard design of three answers per task.
 
@@ -122,11 +120,15 @@ For any $K\ge2$ and $r\ge2$, with one-coin workers,
 \begin{equation}
 \E[q_i\mid S]=\beta_S+\gamma_S\,p_i ,
 \end{equation}
-where $\beta_S=\Pr(q_i=1\mid i\text{ wrong})$ and $\gamma_S=\Pr(q_i=1\mid i\text{ correct})-\beta_S$ depend only on the accuracies of the peers in $S$.
+where $\beta_S=\Pr(q_i=1\mid i\text{ wrong})$ and $\gamma_S=\Pr(q_i=1\mid i\text{ correct})-\beta_S$ depend only on the accuracies of the peers in $S$. Conditional on a fixed team, write $a=\beta_S+\gamma_S p_i$. For $0<a<1$, the Fisher information in the agreement bit about $p_i$ is
+\begin{equation}
+\mathcal I_{\rm agr}(p_i\mid S)=\frac{\gamma_S^2}{a(1-a)}.
+\end{equation}
+It vanishes for an uninformative team with $\gamma_S=0$.
 \end{theorem}
 
 \begin{proof}
-Condition on whether $i$ is correct. Given that $i$ is wrong, its answer is uniform over the $K-1$ wrong classes and independent of the peers' answers given the true class, so the probability that it is the plurality answer does not depend on $p_i$; the same holds given that $i$ is correct. The law of total probability gives $p_i\Pr(q_i=1\mid\text{correct})+(1-p_i)\beta_S$.
+Condition on whether $i$ is correct. Given that $i$ is wrong, its answer is uniform over the $K-1$ wrong classes and independent of the peers' answers given the true class, so the probability that it is the plurality answer does not depend on $p_i$; the same holds given that $i$ is correct. The law of total probability gives $p_i\Pr(q_i=1\mid\text{correct})+(1-p_i)\beta_S$. For the Bernoulli observation $q_i$, the likelihood score is $\gamma_S(q_i-a)/[a(1-a)]$. Its expected square gives the information formula.
 \end{proof}
 
 \begin{corollary}[Two classes, three answers]\label{cor:k2}
@@ -138,11 +140,11 @@ For $K=2$, $r=3$ and peers with accuracies $p_j,p_l$,
 
 Equation~\eqref{eq:k2} follows because with three binary votes worker $i$ is in the majority exactly when at least one peer gives the same answer. A closed form for $r=3$ and any $K$ is given in Section~\ref{supp-app:proofs} of the Supplementary Material; both agree with exact enumeration to machine precision. Fig.~\ref{fig:affine} shows three properties.
 
-\emph{Inflation.} $\beta_S>0$: a worker with $p_i=1/K$ scores above chance, because its own vote counts towards the majority.
+\emph{Inflation.} A worker with $p_i=1/K$ can score above chance because its own vote counts. For two binary peers of accuracy $0.8$, \eqref{eq:k2} gives agreement $0.66$ for a random worker.
 
-\emph{Compression.} $\gamma_S<1$: accuracy gaps shrink. If teams are formed at random in a population with mean accuracy $\mu$, then $\gamma=2\mu-1$ for $K=2$.
+\emph{Compression.} With positively informative, imperfect binary peers, $0<\gamma_S<1$ and accuracy gaps shrink. If teams are formed at random in a population with mean accuracy $\mu$, then $\gamma=2\mu-1$ for $K=2$.
 
-\emph{Blindness.} If the peers' votes are independent of the truth, $\gamma_S=0$. Among random peers every worker has expected feedback \BlindTwo{} for $K=2$ and \BlindFour{} for $K=4$.
+\emph{Blindness.} If the peers independently guess uniformly, $\gamma_S=0$. Among random peers every worker has expected feedback \BlindTwo{} for $K=2$ and \BlindFour{} for $K=4$.
 
 \begin{figure}[t]
 \centering
@@ -163,7 +165,7 @@ Equation~\eqref{eq:k2} follows because with three binary votes worker $i$ is in 
 \textbf{Spatial confounding.} Who a worker's peers are is decided by the assignment, and in a spatial setting by who is nearby.
 
 \begin{proposition}[Regional rank inversion]\label{prop:region}
-Let two regions form teams at random internally, with mean accuracies $\mu_1>\mu_2$ ($K=2$, $r=3$). A worker with accuracy $p$ in the weaker region has higher expected agreement than a worker with accuracy $p'$ in the stronger region whenever
+Let each region draw peers independently, with mean accuracies $\mu_1>\mu_2$ and $\mu_1>1/2$ ($K=2$, $r=3$). A worker with accuracy $p$ in the weaker region has higher expected agreement than a worker with accuracy $p'$ in the stronger region whenever
 \begin{equation}
 p'<\frac{\mu_1^2-\mu_2^2+(2\mu_2-1)\,p}{2\mu_1-1}.
 \end{equation}
@@ -171,17 +173,23 @@ p'<\frac{\mu_1^2-\mu_2^2+(2\mu_2-1)\,p}{2\mu_1-1}.
 
 For $\mu_1=0.8$ and $\mu_2=0.5$, a purely random worker in the weak region outranks every worker with accuracy below \RegThr{} in the strong region, and so does an expert in the weak region, who cannot be told apart from the random worker. The feedback of a bandit arm thus depends on which other arms the policy selected, which violates the reward assumptions of Thompson sampling and Exp3.M.
 
-\textbf{A partner-invariant identity.} Agreement between \emph{pairs} of workers does not suffer from this dependence.
+\textbf{A partner-invariant identity.} Pairwise agreement factorizes the contributions of the two workers.
 
 \begin{proposition}\label{prop:product}
-Let $c_i=(Kp_i-1)/(K-1)$. For any $K$ and any two one-coin workers answering the same task, $\bigl(K\Pr(a_i=a_j)-1\bigr)/(K-1)=c_ic_j$. Hence on a task with three answers $c_i^2=m_{ij}m_{il}/m_{jl}$, where $m_{uv}$ denotes the left-hand side, independently of who the peers are.
+Let $c_i=(Kp_i-1)/(K-1)$. For any $K$ and any two one-coin workers answering the same task, $\bigl(K\Pr(a_i=a_j)-1\bigr)/(K-1)=c_ic_j$. Hence on a task with three answers and $m_{jl}\ne0$, $c_i^2=m_{ij}m_{il}/m_{jl}$, where $m_{uv}$ denotes the left-hand side, independently of who the peers are.
 \end{proposition}
 
-With pairwise moments on the edges of the co-labelling graph, the magnitudes $|c_i|$ are identified exactly on the connected components that contain an odd cycle (the signless Laplacian has full rank there~\cite{cvetkovic2007signless}; see also~\cite{dalvi2013aggregating}). A task with three answers is a triangle. Belief propagation on the one-coin model is the likelihood counterpart of this identity: it scores a worker's answer against the belief formed by the \emph{other} answers, for which the likelihood $r\,p+(1-r)(1-p)/(K-1)$ is affine in $p$ and can be multiplied exactly on a grid. We use it as the partner-aware estimator in the experiments.
+With pairwise moments on the edges of the co-labelling graph, the magnitudes $|c_i|$ are identified exactly on the connected components of nonzero moments that contain an odd cycle (the signless Laplacian has full rank there~\cite{cvetkovic2007signless}; see also~\cite{dalvi2013aggregating}). A task with three answers is a triangle. Belief propagation on the one-coin model is the likelihood counterpart of this identity: it scores a worker's answer against the belief formed by the \emph{other} answers, for which the likelihood $r\,p+(1-r)(1-p)/(K-1)$ is affine in $p$ and can be multiplied exactly on a grid. We use it as the partner-aware estimator in the experiments.
 
-\textbf{Validation on real data.} For each of \RealN{} label sets with ground truth we repeatedly subsample three real answers per task, measure each worker's agreement rate, and compare it with the prediction of Theorem~\ref{thm:affine} computed from the workers' true accuracies. No simulator is involved, and real workers are not one-coin. The regression slope of agreement on accuracy is \RealSlope{} on average, against \RealSlopePred{} predicted. Theorem~\ref{thm:affine} predicts the agreement rate with a mean absolute error of \RealMAE{}, against \RealMAENaive{} for reading agreement as accuracy; the mean correlation between predicted and observed agreement is \RealCorr{}, and between pairwise moments and $c_ic_j$ it is \RealPairCorr{}. The fit is poor on a few sets (Table~\ref{supp-tab:real} in the Supplementary Material), which indicates class-dependent confusion or strongly varying task difficulty.
+\textbf{Validation on real data.} For each of \RealN{} label sets with ground truth we repeatedly subsample three real answers per task, measure each worker's agreement rate, and compare it with the prediction of Theorem~\ref{thm:affine} computed from the workers' true accuracies. No simulator is involved, and real workers are not one-coin. The regression slope of agreement on accuracy is \RealSlope{} on average, against \RealSlopePred{} predicted. Theorem~\ref{thm:affine} predicts the agreement rate with a mean absolute error of \RealMAE{}, against \RealMAENaive{} for reading agreement as accuracy; the mean correlation between predicted and observed agreement is \RealCorr{}, and between pairwise moments and $c_ic_j$ it is \RealPairCorr{}. Fig.~\ref{fig:agreement_data} shows the dispersion behind the mean: on 22 of 23 sets the prediction reduces absolute error, yet the model underestimates the slope on \texttt{trec2011} and overestimates it on \texttt{fej2013}. The fit is poor on a few sets (Table~\ref{supp-tab:real} in the Supplementary Material), which indicates class-dependent confusion or strongly varying task difficulty.
 
 % =====================================================================
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=\linewidth]{fig_agreement_data}
+\caption{Peer-agreement diagnostics on 23 real label sets. Each point is one set. The dashed line denotes equal observed and predicted slopes. Each bar is the reduction in mean absolute error relative to treating agreement as accuracy. The full values appear in Supplementary Table~\ref{supp-tab:real}.}\label{fig:agreement_data}
+\end{figure*}
+
 \section{Buying Gold: Expert Verification}\label{sec:verify}
 
 Table~\ref{tab:fisher} says that a gold observation carries \InfoLo{} to \InfoHi{} times the information of an agreement bit, depending on the peers. This section studies the simplest way to obtain gold observations: paying an expert to verify submitted answers.
@@ -191,13 +199,13 @@ Table~\ref{tab:fisher} says that a gold observation carries \InfoLo{} to \InfoHi
 A verification has two effects. It fixes the label of the task, and it is a gold observation on each of the task's workers, which improves later inference and later assignments.
 
 \begin{proposition}[Direct value]\label{prop:direct}
-If the posteriors of the workers' accuracies are independent and each worker answered the task once, the posterior of the task equals the plug-in posterior at the posterior means. Consequently $1-\max_yP(y\mid\text{answers})$ is exactly the probability that verification changes the task's label to the correct one.
+If the accuracy posteriors based on data excluding the current task are independent of one another and its prior truth, and each worker answers the task once, the posterior of the task equals the plug-in posterior at the posterior means. Consequently $1-\max_yP(y\mid\text{answers})$ is exactly the probability that verification changes the task's label to the correct one.
 \end{proposition}
 
 So the classical uncertainty-sampling rule~\cite{lewis1994sequential} ranks tasks by their exact direct value. The calibration effect is a by-product of every verification: clamping the verified task in belief propagation replaces the cavity belief of each of its workers by a point mass.
 
 \begin{proposition}[Anchoring]\label{prop:anchor}
-On a connected bipartite component of the co-labelling graph the pairwise-moment system has a one-dimensional null space; one worker whose accuracy is known from verified tasks removes it.
+On a connected bipartite component with nonzero edge moments the pairwise-moment system has a one-dimensional null space; one worker whose accuracy is known from verified tasks removes it.
 \end{proposition}
 
 Our verification rule is therefore simple: after each round, verify the answered tasks with the lowest $\max_yP(y\mid\text{answers})$, clamp them, and re-run inference. The verification budget is spread evenly over the rounds. We tried four more elaborate rules, including a one-step look-ahead that adds a retroactive calibration value and a price threshold on the expected value of perfect information; none improved on uncertainty (Section~\ref{sec:exp-verify}), in line with Proposition~\ref{prop:direct}.
@@ -206,46 +214,51 @@ Our verification rule is therefore simple: after each round, verify the answered
 
 Verification competes with redundancy for the same budget. Consider homogeneous workers with accuracy $p$, a design with $r$ answers per task and a fraction $f$ of the tasks verified, least reliable vote pattern first, at cost $r+c_ef$ per task.
 
-\begin{proposition}[Frontier]\label{prop:frontier}
-The accuracy $\mathrm{acc}(r,f)$ is piecewise linear and concave in $f$. For $K=2$: $\mathrm{acc}(1,f)=p+f(1-p)$; $\mathrm{acc}(2,f)=p^2+f+\bigl(2p(1-p)-f\bigr)/2$ for $f\le2p(1-p)$; and $\mathrm{acc}(3,0)=p^2(3-2p)$. One answer with verification matches three answers without verification at $f=p(2p-1)$, that is, at equal cost when
+\begin{theorem}[Verification frontier and break-even price]\label{prop:frontier}
+Fix the team size $r$, the distribution of its votes and a perfect expert. Let $M$ be the posterior confidence after the votes. The maximum expected accuracy obtainable by checking a fraction $f$ of tasks is concave in $f$ and piecewise linear for finitely many vote patterns. For independent binary voters of common accuracy $1/2<p<1$ and a uniform class prior, the one-vote design matches three unverified votes when $f=p(2p-1)$. At a budget of three units per task the corresponding expert price is
 \begin{equation}\label{eq:breakeven}
-c_e^\star=\frac{2}{p\,(2p-1)} .
+c_e^\star=\frac{2}{p(2p-1)}.
 \end{equation}
-\end{proposition}
+\end{theorem}
+
+\begin{proof}
+A check adds $1-M$ in expected accuracy. Exchanging a checked high-confidence pattern for an unchecked lower-confidence pattern weakly increases the return at the same cost. Filling vote patterns in descending order of $1-M$ gives successive linear segments with nonincreasing slopes, randomizing at a tied boundary. A single vote has accuracy $p$, so its checked mixture achieves $p+f(1-p)$. Three votes are correct with probability $A_3=p^3+3p^2(1-p)$. Equating the two accuracies gives $f=p(2p-1)$, and equating their costs gives $1+c_ef=3$.
+\end{proof}
 
 The break-even cost is \BeSix{} crowd answers for $p=0.6$, \BeSeven{} for $p=0.7$ and \BeEight{} for $p=0.8$: redundancy pays more as workers get better, and verification pays more as they get worse. Equation~\eqref{eq:breakeven} ignores heterogeneous workers, class imbalance, and the calibration effect; Section~\ref{sec:exp-frontier} measures how far it is from practice.
 
-\textbf{Inference with little redundancy.} With one or two answers per task there is little overlap, and learning the class prior from the task posteriors becomes self-reinforcing: belief propagation and one-coin EM both collapse to predicting a single class. We therefore fix the class prior to the smoothed marginal of the answers, in the planner and in the aggregator. This keeps single-answer inference equal to the answers themselves and does not hurt at three answers.
+\textbf{Inference with little redundancy.} With one or two answers per task there is little overlap, and learning the class prior from the task posteriors becomes self-reinforcing: belief propagation and one-coin EM both collapse to predicting a single class. We therefore fix the class prior to the smoothed marginal of the answers, in the planner and in the aggregator. This prevents iterative prior updates from amplifying an early class imbalance. The reported comparisons use the same prior convention for each competing policy.
 
 % =====================================================================
 \section{\ReVO{}: Pricing Redundancy Against Verification}\label{sec:revo}
 
-Proposition~\ref{prop:frontier} shows that the best design moves from ``one answer plus verification'' to ``three answers'' as the expert cost grows, and the break-even point depends on worker quality, which is unknown. \ReVO{} decides per task and per round, with one shadow price.
+Theorem~\ref{prop:frontier} shows that the best design moves from ``one answer plus verification'' to ``three answers'' as the expert cost grows, and the break-even point depends on worker quality, which is unknown. \ReVO{} decides per task and per round, with one shadow price.
 
 \subsection{Verification as an option}
 
 Let $\lambda\ge0$ be the value of one unit of budget, in expected correct labels. After the answers of a task arrive, its confidence is $m=\max_yP(y\mid\text{answers})$. Leaving the task alone is worth $m$; verifying it is worth $1$ and costs $\lambda c_e$.
 
-\begin{proposition}[Option value]\label{prop:option}
-At price $\lambda$ the best response is to verify an answered task if and only if $m<\tau$, with $\tau=1-\lambda c_e$, and the task's net value is $\max(m,\tau)$. The Lagrangian relaxation of the budget constraint decomposes over tasks into
+\begin{theorem}[Priced verification and a round-level bound]\label{thm:price}
+Fix the worker model and independent task priors for a round. Teams are chosen before observing any current answers. A perfect expert checks only answered tasks. Let $m_{j,S}$ be the maximum posterior class probability after team $S$ reports on task $j$, and set $\tau=1-\lambda c_e$ for $\lambda\ge0$. For nonempty $S$, the modelled contribution after pricing its visits is
 \begin{equation}\label{eq:sub}
-\max_{S}\;\E\bigl[\max(m_S,\tau)\bigr]-\lambda\,|S| ,
+H_j(S,\lambda)=\E[\max(m_{j,S},\tau)]-\lambda |S|.
 \end{equation}
-where $S$ is the set of workers sent to the task, $m_S$ the resulting confidence, and an empty $S$ has value $\max_y\pi_y$ (nothing to verify).
-\end{proposition}
+For an empty team, $H_j(\emptyset,\lambda)=\max_y\pi_{jy}$. With unit visit costs and round budget $B_t$, every feasible two-stage policy has modelled expected reward at most
+\begin{equation}\label{eq:cert}
+\lambda B_t+\sum_j\max_S H_j(S,\lambda).
+\end{equation}
+\end{theorem}
 
-Equation~\eqref{eq:sub} changes the value of redundancy. An extra answer is worth its expected increase of $\max(m,\tau)$, not of $m$: when verification is cheap, $\tau$ is high and confidence below $\tau$ is worthless, so few answers are bought; when verification is expensive, $\tau$ falls and \eqref{eq:sub} reduces to the usual expected-accuracy gain.
+\begin{proof}
+After a team reports, keeping its label returns $m_{j,S}$. A check returns $1-\lambda c_e$. Checking is optimal below $\tau$ and either choice is optimal at equality. Averaging the larger return and subtracting the team's visit price yields \eqref{eq:sub}. For a feasible policy of cost $C$, adding $\lambda(B_t-C)\ge0$ bounds its reward from above. Dropping shared route and capacity constraints lets each task maximize its own priced contribution, giving \eqref{eq:cert}.
+\end{proof}
 
-\begin{proposition}[Certificate]\label{prop:cert}
-For every $\lambda\ge0$ and every policy that respects the budget $B$, the expected number of correct labels is at most $\sum_j\max_S\{\E[\max(m_S,\tau)]-\lambda|S|\}+\lambda B$.
-\end{proposition}
-
-This is weak duality; ignoring capacity and travel only loosens the bound. On twelve instances small enough to enumerate, the exact optimum is always below the bound and reaches \DualMean{} of it on average (minimum \DualMin{}).
+An extra vote is worth its expected increase in $\max(m,\tau)$. A vote that changes the predicted label but leaves the platform committed to verification has no immediate decision value. This prices the direct value of the current round. Later gains from learning a worker's accuracy are realized by posterior updates and are outside the certificate. In twelve enumerable instances, the exact two-stage optimum reaches \DualMean{} of the bound on average (minimum \DualMin{}).
 
 \textbf{Why pricing can beat every fixed design.} A fixed design applies one rule to all tasks. The relaxation in \eqref{eq:sub} does not: it decouples the tasks, so different tasks may take different actions.
 
 \begin{proposition}[Mixing]\label{prop:mixing}
-Call a per-task action a pair of a team size and a verification rule that depends on the answers. The value of the Lagrangian relaxation at budget $b$ per task is the upper concave envelope, in cost, of the actions' (cost, accuracy) points. It is never below the best fixed design of Proposition~\ref{prop:frontier}, and it is strictly above it whenever $b$ lies strictly between two vertices of the envelope that do not belong to the same fixed design.
+Call a per-task action a pair of a team size and a verification rule that depends on the answers. For homogeneous tasks, drop route and shared-capacity constraints and impose an average budget $b$. The attainable boundary is the upper concave envelope of the actions' (cost, accuracy) points, evaluated at cost at most $b$. At a budget on an increasing segment, mixing at most two actions attains the boundary. The improvement over a common team size is strict exactly when no single team size can attain the boundary at that budget.
 \end{proposition}
 
 For homogeneous workers the gap is large. Over \MixSettings{} combinations of $K\in\{2,4\}$, $p\in\{0.6,0.7,0.8\}$, $b\in\{2,2.5,3\}$ and $c_e\in\{5,10,20\}$, the envelope exceeds the best fixed design in \MixStrict{} by up to \MixMax{} points. For $K=2$, $p=0.7$, $b=3$ and $c_e=5$, the best fixed design reaches \MixExFixed\%, whereas giving one answer and no verification to about a third of the tasks, and two answers with every disagreement verified to the rest, reaches \MixExEnv\%. \ReVO{} does produce such mixtures: on the development sets (travel rate 1, budget 3.5 per task) it sends one answer to \MixOneTen\% of the tasks, two to \MixTwoTen\% and three to \MixThreeTen\% when $c_e=10$, and \MixOneTwenty\%, \MixTwoTwenty\% and \MixThreeTwenty\% when $c_e=20$. Heterogeneous workers and distances break the ties between tasks, so the greedy plan at a single price already mixes designs.
@@ -256,21 +269,29 @@ For homogeneous workers the gap is large. Over \MixSettings{} combinations of $K
 For $K=2$ and homogeneous workers, let $\kappa_r$ be the average cost of an answer under a design with $r$ answers per task. One answer with verification matches three answers without verification at equal budget when $c_e^\star=(3\kappa_3-\kappa_1)/\bigl(p(2p-1)\bigr)$.
 \end{corollary}
 
-Three answers per task require reaching farther workers, so $\kappa_3>\kappa_1$ and the break-even cost grows linearly with the travel rate. With the travel distances measured on our layouts and $p=0.7$, it rises from \TrBeNone{} crowd answers without travel to \TrBeOne{}, \TrBeThree{} and \TrBeSix{} at $\rho=1$, $3$ and $6$.
+On our measured layouts the larger teams reach farther workers, so $\kappa_3>\kappa_1$ and the break-even cost grows linearly with the travel rate. With the travel distances measured on our layouts and $p=0.7$, it rises from \TrBeNone{} crowd answers without travel to \TrBeOne{}, \TrBeThree{} and \TrBeSix{} at $\rho=1$, $3$ and $6$.
 
 \textbf{Imperfect experts.} If the expert errs, a verification is one more answer, from a respondent of known accuracy $e$, and the verified task is not clamped. Let $q$ be the posterior of a task and $V_e(q)=\sum_a\max_yq(y)P_e(a\mid y)$ the expected confidence after the expert's answer.
 
 \begin{proposition}[Option value with an imperfect expert]\label{prop:expert}
-At price $\lambda$ a task is verified if and only if $V_e(q)-\max_yq(y)>\lambda c_e$, and its net value is $\max\bigl(m,\,V_e(q)-\lambda c_e\bigr)$. For $K=2$ the gain of a verification is $\max(0,e-m)$: a task that is already more certain than the expert is not worth verifying. For general $K$ the gain is zero exactly when no answer of the expert can overturn the decision, that is, when $q(a)/\max_yq(y)\le(1-e)/((K-1)e)$ for every other class $a$. For $K=2$ and homogeneous workers with $p<e$, the break-even cost of Proposition~\ref{prop:frontier} becomes $c_e^\star=2(e-p)/\bigl(p(2p-1)(1-p)\bigr)$.
+At price $\lambda$, verification is strictly preferred when $V_e(q)-\max_yq(y)>\lambda c_e$, and its net value is $\max\bigl(m,\,V_e(q)-\lambda c_e\bigr)$. Assume $e\ge1/K$ and a conditionally independent expert. For $K=2$ the gain of a verification is $\max(0,e-m)$: a task that is already more certain than the expert is not worth verifying. For general $K$ the gain is zero exactly when no answer of the expert can overturn the decision, that is, when $q(a)/\max_yq(y)\le(1-e)/((K-1)e)$ for every other class $a$. Under the binary assumptions of Theorem~\ref{prop:frontier}, one checked vote can match three votes only if $e\ge A_3=p^2(3-2p)$. In that case the break-even cost is $c_e^\star=2(e-p)/\bigl(p(2p-1)(1-p)\bigr)$. If $e=A_3$, matching requires verifying every task and is feasible for $c_e\le2$.
 \end{proposition}
 
 For $p=0.7$ the break-even cost falls from \BeExOne{} crowd answers with a perfect expert to \BeExNine{} at $e=0.9$ and \BeExEight{} at $e=0.8$. Verification therefore pays less as the expert gets worse; Section~\ref{sec:exp-expert} measures how much of \ReVO{}'s advantage survives.
 
-\subsection{The planner}
+\subsection{From a price to a feasible route}
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=\linewidth]{fig_method}
+\caption{One round of \ReVO{}. Feasible visits depend on routes and worker capacity. Each candidate price defines a floor on the value of a reported task and induces a candidate plan. After dispatch, remaining funds go to the least confident answered tasks. The displayed confidences illustrate the ranking. Verified labels also inform the next round.}\label{fig:method}
+\end{figure*}
+
+Fig.~\ref{fig:method} separates two choices made at different times. The platform selects visits before observing the votes. It chooses the particular reports to verify after observing them.
 
 Algorithm~\ref{alg:revo} lists one round. For a given $\lambda$, legs are inserted greedily: among feasible worker--task pairs whose expected increase $\Delta$ of $\max(m,\tau)$ is at least $\lambda$, the planner takes the one with the largest $\Delta/(1+\rho d)$, where $d$ is the travel distance and $\rho$ the platform's distance rate. This ordering rule is the value-per-cost insertion of~\cite{qrp}. For two classes and workers of equal estimated accuracy a second answer cannot change the decision and has $\Delta=0$ although a third would help; the planner therefore also evaluates the average gain of adding two workers like the candidate and uses the larger of the two values.
 
-The price is set every round. The round's share of the budget is the remaining budget divided by the remaining rounds. For each $\lambda$ on a fixed grid the planner builds the plan, enumerates the answer patterns of each task under the current worker estimates, and computes the modelled number of correct labels when the part of the share not spent on answers verifies the least confident outcomes. It keeps the best plan; ties go to the plan with more answers, since answers are the only way to learn about workers. After the answers arrive, the budget share left verifies the least confident answered tasks of all rounds so far, and inference is re-run. In the last round all remaining budget is spent on verification.
+The price is set every round. The round's share of the budget is the remaining budget divided by the remaining rounds. For each $\lambda$ on a fixed grid the planner builds the plan, enumerates the answer patterns of each task under the current worker estimates, and computes the modelled number of correct labels when the part of the share not spent on answers verifies the least confident outcomes. It keeps the best plan; ties go to the plan with more answers, since answers are the only way to learn about workers. After dispatch in round $t$, let $C_t$ be cumulative spend before the new checks. Up to $\lfloor\max(0,tB/T-C_t)/c_e\rfloor$ checks may be purchased from all answered, still-unverified tasks. We select the least confident ones and rerun inference. In the last round any remaining budget buys as many eligible checks as it can cover.
 
 \begin{algorithm}[t]
 \caption{\ReVO{}, round $t$}\label{alg:revo}
@@ -286,15 +307,17 @@ The price is set every round. The round's share of the budget is the remaining b
 \EndFor
 \State execute the plan with the largest $v_\lambda$; observe the answers
 \State update the worker and task posteriors
-\State verify the least confident answered tasks with the share left
+\State verify the least confident eligible tasks within the cumulative allocation
 \State clamp the verified tasks; update the posteriors
 \end{algorithmic}
 \end{algorithm}
 
-\ReVO{} has no tunable parameter: the grid of prices is a numerical resolution, and $\rho$ is part of the platform's cost model.
+The implementation evaluates zero and 15 logarithmically spaced prices from 0.004 to 0.6. The grid is fixed across experiments, and $\rho$ is part of the platform's cost model.
 
 % =====================================================================
 \section{Experiments}\label{sec:exp}
+
+We test the decisions in their order of dependence. First we hold the assignment rule fixed and change its feedback. We then buy checks at fixed team size to separate task selection from route planning. Finally we give all designs the same total budget and vary expert price, worker population, and travel cost. Only the last comparison asks whether adaptive redundancy earns its extra planning cost.
 
 \subsection{Setup}
 
@@ -306,7 +329,7 @@ The price is set every round. The round's share of the budget is the remaining b
 
 \textbf{Baselines.} PCQ-SP~\cite{fan2026pcqsp}, IMNS~\cite{wang2026imns} and STA, the variant of STA-NIM without incentives~\cite{zhang2026stanim}, for assignment; the TSF scheme of TDSG~\cite{ouyang2026tdsg} and the selection rule of LMCrowd~\cite{zhang2025lmcrowd} for verification. None of the five has released code for the part we need; we implemented them from the papers with their default settings and without tuning. The change forced on all assignment baselines is that the observed quality signal becomes agreement with the task's majority. Section~\ref{supp-app:baselines} of the Supplementary Material lists every other deviation.
 
-\textbf{Metric and protocol.} The primary metric is the accuracy of a common aggregator, one-coin EM with verified tasks clamped~\cite{demartini2012zencrowd}, applied to the labels each method collected; it was fixed before any test result was seen. Because the conclusion can depend on the aggregator, we also report majority vote, and for baselines with their own output rule, that output. All design choices were made on the development sets. Each experiment was then run once on the test sets with seeds never used before; code was frozen beforehand. We report paired differences with 95\% bootstrap intervals over environments (64 per setting); bold marks intervals that exclude zero.
+\textbf{Metric and protocol.} The primary metric is the accuracy of a common aggregator, one-coin EM with verified tasks clamped~\cite{demartini2012zencrowd}, applied to the labels each method collected; it was fixed before any test result was seen. Because the conclusion can depend on the aggregator, we also report majority vote, and for baselines with their own output rule, that output. All design choices were made on the development sets. Each experiment was then run once on the test sets with seeds never used before; code was frozen beforehand. We report paired differences with 95\% bootstrap intervals over environments (64 per setting in the main simulated comparison). Bold entries mark intervals that exclude zero.
 
 \subsection{The cost of having no gold}\label{sec:exp-feedback}
 
@@ -351,7 +374,7 @@ We now vary the number of answers per task and spend the rest of a budget of thr
 
 Table~\ref{tab:frontier} gives the difference to the standard design at equal cost. One answer plus verification is significantly better up to an expert cost of ten crowd answers and significantly worse at twenty, under both aggregators. Two answers plus verification depends on the aggregator: when the two answers disagree, majority vote must guess, whereas a quality-aware aggregator can side with the better worker. Uncertainty-based verification beats random verification at every redundancy level (\FrUncThree{} against \FrRandThree{} at three answers and 10\%).
 
-The closed form \eqref{eq:breakeven}, evaluated with each set's mean worker accuracy and number of classes, gives the right order of magnitude (median break-even cost \BePred{} predicted, \BeEmp{} measured) but does not rank the data sets: the log-correlation between predicted and measured break-even costs is \BeCorr{}. On several sets three answers improve little over one, which the homogeneous one-coin model does not capture. The closed form explains the structure of the frontier; it should not be used to choose a design for a particular platform.
+For each data set we compute the homogeneous frontier using its mean worker accuracy and class count, enumerating vote patterns for $K>2$. The median predicted crossover is \BePred{} crowd answers, compared with \BeEmp{} empirically, but the log-correlation across sets is only \BeCorr{}. Three votes add little over one on several sets. Thus the model explains why a crossover exists while giving an unreliable ordering of which data sets benefit most.
 
 \begin{table*}[!t]
 \centering\small\setlength{\tabcolsep}{4pt}
@@ -360,9 +383,9 @@ The closed form \eqref{eq:breakeven}, evaluated with each set's mean worker accu
 \input{generated/tab_frontier.tex}
 \end{table*}
 
-\subsection{\ReVO{}}
+\subsection{Adaptive versus fixed team size}
 
-Table~\ref{tab:adaptive} and Fig.~\ref{fig:adaptive} compare \ReVO{} with the three fixed designs at a budget of three units per task. \ReVO{} is significantly better than three answers without verification at all \AdCells{} expert costs, by \AdPlainLo{} to \AdPlainHi{} points. Against the best fixed design, which is only known in hindsight and changes with the expert cost, it is statistically tied when experts are cheap and significantly better at \AdSigBest{} of the \AdCells{} costs, by up to \AdBestHi{} points; its largest shortfall is \AdBestLo{} points. Table~\ref{tab:adaptiveuse} shows that it moves along the frontier by itself: from about one answer per task and many verifications when experts are cheap to about two answers and few verifications when they are expensive, with one third to three quarters less travel than the standard design. Under majority vote (Table~\ref{supp-tab:adaptivemv} in the Supplementary Material) the picture is slightly weaker: the gain over three answers is not significant at the highest expert cost, and at the lowest cost \ReVO{} is half a point below the best fixed design.
+At a common budget of three units per task, \ReVO{} gains \AdPlainLo{}--\AdPlainHi{} points over three unverified votes (Table~\ref{tab:adaptive}). Comparing against the strongest fixed design at each price is more demanding. At $c_e=3,5,8$ its paired interval includes zero. At $c_e=10,15,20$ the gains are respectively 1.02, 1.85, and 0.92 points. Fig.~\ref{fig:adaptive} shows the allocation behind these results: as the price rises from 3 to 20, \ReVO{} buys about 114 to 197 visits per 100 tasks, while checks fall from 62 to five. Travel remains below that of the three-vote policy (Supplementary Table~\ref{supp-tab:adaptiveuse}). With majority vote, the gain over three answers is inconclusive at the highest price, and the best fixed design leads by about half a point at the lowest price (Supplementary Table~\ref{supp-tab:adaptivemv}).
 
 \begin{table*}[!t]
 \centering\small\setlength{\tabcolsep}{4pt}
@@ -371,21 +394,13 @@ Table~\ref{tab:adaptive} and Fig.~\ref{fig:adaptive} compare \ReVO{} with the th
 \input{generated/tab_adaptive.tex}
 \end{table*}
 
-\begin{table}[t]
-\centering\footnotesize\setlength{\tabcolsep}{2.5pt}
-\caption{What \ReVO{} buys, by expert cost.}
-\label{tab:adaptiveuse}
-\input{generated/tab_adaptive_use.tex}
-\end{table}
-
-\begin{figure}[t]
+\begin{figure*}[!t]
 \centering
-\includegraphics[width=0.9\columnwidth]{fig_adaptive}
-\caption{Accuracy at a budget of three units per task as the expert cost grows (test sets).}
-\label{fig:adaptive}
-\end{figure}
+\includegraphics[width=\linewidth]{fig_adaptive}
+\caption{Accuracy and purchases at a common budget of three crowd answers per task. Fixed team sizes allocate their remaining budget to checks. The bars report the mean number of visits and expert checks bought by \ReVO{} per 100 tasks.}\label{fig:adaptive}
+\end{figure*}
 
-\textbf{Other budgets and real geography.} Supplementary Tables~\ref{supp-tab:budget} and~\ref{supp-tab:city} repeat the comparison with fresh seeds at budgets of two and four units per task and on the two Foursquare layouts. At a budget of two, \ReVO{} is significantly better than two answers without verification at \BTwoPlainSig{} of \BTwoCells{} expert costs, the exception being the highest cost, and it is statistically tied with the best fixed design at all of them. At a budget of four, where up to four answers per task are allowed, it is significantly better than four answers without verification at all \BFourCells{} costs, by \BFourPlainLo{} to \BFourPlainHi{} points, and better than the best fixed design at \BFourBestSig{} of them. On the New York and Tokyo layouts it is significantly better than three answers without verification at every cost (by \NycPlainLo{} to \NycPlainHi{} and \TkyPlainLo{} to \TkyPlainHi{} points), tied with the best fixed design at the two lower costs and significantly better at the two higher ones. In none of these \SupCells{} additional settings is \ReVO{} significantly worse than the best fixed design in hindsight under the primary metric; its largest shortfall is \TkyBestLo{} points, and it is significantly better in \SupBestSig{}. Under majority vote it is significantly better in \SupMvPos{} of the \SupCells{} settings and significantly worse in \SupMvNeg{}, with a largest shortfall of \SupMvLo{} points, and it remains significantly better than spending the whole budget on answers in \SupMvPlainSig{}.
+\textbf{Other budgets and real geography.} At two units per task, the intervals against the best fixed design include zero at every price. At four units, \ReVO{} exceeds the four-answer baseline by \BFourPlainLo{}--\BFourPlainHi{} points. On both city layouts it beats three unverified answers at every tested price. Across the \SupCells{} additional budget and layout settings, \SupBestSig{} paired intervals favor \ReVO{} over the best fixed design and none favor the fixed design under the primary aggregator. Majority vote yields \SupMvPos{} positive and \SupMvNeg{} negative significant differences (Supplementary Tables~\ref{supp-tab:budget} and~\ref{supp-tab:city}).
 
 \subsection{Against verification methods at equal budget}\label{sec:exp-lit}
 
@@ -398,31 +413,31 @@ Section~\ref{sec:exp-verify} compared verification rules at a fixed number of an
 \input{generated/tab_literature.tex}
 \end{table*}
 
-\subsection{Real answers}\label{sec:exp-replay}
+\subsection{Replay of human answers}\label{sec:exp-replay}
 
-All experiments so far sample answers from the confusion matrices of real workers. To remove this layer we replay real answers: tasks are real tasks with at least six real answers, the workers are the real workers who answered them, a worker can only be sent to a task it actually answered, and its answer is the real one. This needs dense label sets, so we use the seven test sets with enough such tasks, ten rounds of 30 tasks, and a capacity of three tasks per round; on average \RpAvail{} real workers are available per task, and the travel limit leaves the three-answer design with \RpThreeAns{} answers per task. Table~\ref{tab:replay} gives the results on fresh seeds (\RpEnvs{} environments per row). \ReVO{} is significantly better than three answers without verification at all \RpCells{} expert costs and than the best fixed design at \RpBestSig{} of them, and never worse. The margins are smaller than with sampled answers, because the planner can only choose among the few workers who answered each task.
+We next restrict each assignment to a worker who actually answered that task and replay the recorded response. Seven held-out label sets have enough tasks with at least six answers. Each price is evaluated on \RpEnvs{} environments with fresh seeds, ten rounds of 30 tasks, and a worker capacity of three per round. On average \RpAvail{} original workers are available per task. Travel constraints limit the three-vote design to \RpThreeAns{} answers per task. Against that design, the paired gains are 3.89, 1.97, and 0.60 points at expert prices 5, 10, and 20. Only the latter two comparisons exclude zero against the best fixed design (Fig.~\ref{fig:effects}(b) and Supplementary Table~\ref{supp-tab:replay}). This smaller margin quantifies the benefit when the planner has fewer workers to choose from.
 
-\begin{table*}[!t]
-\centering\small\setlength{\tabcolsep}{4pt}
-\caption{Replayed real answers (seven test sets; budget of three units per task): accuracy (\%) and paired differences.}
-\label{tab:replay}
-\input{generated/tab_replay.tex}
-\end{table*}
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=\linewidth]{fig_effects}
+\caption{Paired accuracy gains in percentage points with 95\% paired bootstrap intervals. Panels (a) and (c) compare \ReVO{} with the best fixed design selected in hindsight. Panel (b) uses only recorded worker answers and shows both comparators. The zero line denotes equal accuracy.}\label{fig:effects}
+\end{figure*}
 
 \subsection{Harder worker pools}\label{sec:exp-scen}
 
-Table~\ref{tab:scenarios} runs \ReVO{} in the three scenarios of Section~\ref{sec:exp-feedback}: 40\% spammers, spammers clustered in one half of the map, and 30\% of the workers turning into spammers halfway through the campaign (budget of three units per task, fresh seeds). \ReVO{} is significantly better than three answers without verification in \ScPlainSig{} of \ScCells{} settings; the exception is drift at the highest expert cost. Against the best fixed design it is significantly better in \ScBestSig{} settings, all at $c_e\ge10$, and significantly worse in \ScBestNeg{}: with cheap experts under clustering and under drift, where one answer per task plus verification is the best design and \ReVO{} trails it by \ScClusFive{} and \ScDriftFive{} points. The planner's model explains the shortfall. On the development sets, the confidence it assigns to a task's label exceeds the realised accuracy by \OcStdGap{} on average in the standard scenario, and by \OcClusGap{} under clustering and \OcDriftGap{} under drift, because the one-coin model ignores the uncertainty of the worker estimates and the correlation of real workers' errors, and because clustered or drifting quality biases those estimates further. An over-confident model overrates the answers it buys and underrates verification; the one-answer design does not rely on the model. The gap is small and varies between seed batches: on the development sets \ReVO{} is tied with the one-answer design under clustering and ahead of it under drift at $c_e=5$.
-
-\begin{table*}[!t]
-\centering\small\setlength{\tabcolsep}{4pt}
-\caption{\ReVO{} with harder worker pools (budget of three units per task): accuracy (\%) and paired differences.}
-\label{tab:scenarios}
-\input{generated/tab_scenarios.tex}
-\end{table*}
+At cheap expert prices, clustering and drift expose a weakness hidden by the standard setting (Fig.~\ref{fig:effects}(c)). At $c_e=5$, a fixed one-visit policy beats \ReVO{} by 0.74 points with clustered spammers and 1.17 points with mid-campaign drift. With independently scattered spammers the interval includes zero. At $c_e=20$ the estimated difference reverses in all three scenarios, with positive intervals for both spammer pools (Supplementary Table~\ref{supp-tab:scenarios}). Development-set diagnostics suggest an explanation. Predicted confidence exceeds observed accuracy by \OcStdGap{} in the standard setting, \OcClusGap{} under clustering, and \OcDriftGap{} under drift. An overconfident planner can spend on another visit when an expert check would have been more valuable.
 
 \subsection{Imperfect experts}\label{sec:exp-expert}
 
-Table~\ref{tab:expert} repeats the comparison at a budget of three units per task with experts that are correct with probability 0.95, 0.9 and 0.8, on fresh seeds. \ReVO{} is run \emph{unchanged}: it treats the expert's answer as the truth and does not need to know $e$. The fixed designs are run with both treatments of the expert (as the truth, and as one more answer of known accuracy), and the best of the five resulting designs is taken in hindsight.
+\textbf{When does expert error eliminate the crossover?} We separately enumerate binary report patterns under the assumptions of Theorem~\ref{prop:frontier}. For 36 worker accuracies ($0.55$--$0.90$ by $0.01$), 31 expert accuracies ($0.70$--$1.00$ by $0.01$), and seven prices ($2,3,5,8,10,15,20$), we compare three unverified votes with one vote and an affordable fraction $\min(1,2/c_e)$ of checks. We sum the larger of the two truth-weighted likelihoods over all possible reports. This independently evaluates the accuracy of the Bayes decision, including cases where the worker is more reliable than the expert. All 7,812 comparisons agree with the analytic difference $p+\min(1,2/c_e)\max(0,e-p)-A_3$ to within $10^{-12}$ in accuracy. At $p=0.70$, even a free check from an expert of accuracy $0.75$ cannot reach $A_3=0.784$. With $e=0.90$ the verification design can win, but only below a price of about 4.76. Fig.~\ref{fig:expert_boundary} shows how this region contracts as checks become more expensive.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=\linewidth]{fig_expert_boundary}
+\caption{Exact binary design comparison at a budget of three crowd answers. Colour is the accuracy of one vote plus affordable checks minus the accuracy of three votes, in percentage points. The solid contour marks equality. Panels show three of the seven enumerated prices. The calculation assumes conditionally independent reports and a known expert accuracy.}\label{fig:expert_boundary}
+\end{figure*}
+
+\textbf{Held-out campaigns.} Table~\ref{tab:expert} repeats the comparison at a budget of three units per task with experts that are correct with probability 0.95, 0.9 and 0.8, on fresh seeds. \ReVO{} is run \emph{unchanged}: it treats the expert's answer as the truth and does not need to know $e$. The fixed designs are run with both treatments of the expert (as the truth, and as one more answer of known accuracy), and the best of the five resulting designs is taken in hindsight.
 
 \ReVO{} remains significantly better than three answers without verification in \ExPlainSig{} of \ExCells{} settings; the exception is the least accurate expert at the highest cost. Against the best fixed design it is significantly better in \ExBestSig{} settings, at the two higher expert costs, and never significantly worse (largest shortfall \ExBestLo{} points). Under majority vote the corresponding counts are \ExMvPlainSig{} of \ExCells{} against three answers, and \ExMvBestSig{} better and \ExMvBestNeg{} worse against the best fixed design. The conclusions of the previous subsection therefore survive expert error rates of up to 20\%, with gains that shrink as the expert gets worse, as Proposition~\ref{prop:expert} predicts.
 
@@ -450,17 +465,20 @@ On the New York layout (Supplementary Table~\ref{supp-tab:travelnyc}; travel rat
 
 \textbf{Running time.} \ReVO{} takes about \AdSecs{}\,s per environment of 600 tasks, against about \FixSecs{}\,s for a fixed design, because every round builds one plan per price on the grid. Supplementary Table~\ref{supp-tab:scale} scales the number of workers and of tasks per round together on the development sets. The time per round grows at about the same rate for \ReVO{} and for a fixed design (\ReVO{} is four to five times slower throughout) and is about \ScaleBig{}\,s per round for 400 workers and 120 tasks per round, which is small against rounds that last minutes.
 
-\textbf{Development history.} The first version allowed unanswered tasks to be verified. When experts were cheap it sent almost no workers and relied on verification alone, which never reveals anything about workers, and it fell below the one-answer design. Requiring an answer before verification, which is also what verification means in practice, removed the problem. The two-answer look-ahead of Section~\ref{sec:revo} has no measurable effect: on fresh seeds, removing it changes accuracy by at most 0.2 points and never significantly (Table~\ref{supp-tab:lookahead} in the Supplementary Material). It can be dropped; all confirmations above were run with it.
+\textbf{Two-answer look-ahead.} Under symmetric binary votes, an isolated second vote can leave expected decision accuracy unchanged even when a third vote helps. We therefore tested the planner with and without its two-answer look-ahead. On fresh seeds the largest accuracy change was 0.2 points, and all paired intervals included zero (Supplementary Table~\ref{supp-tab:lookahead}). The reported campaigns use the look-ahead.
 
 % =====================================================================
 \section{Limitations}
 
-\emph{Semi-synthetic data.} Workers' confusion matrices come from real label sets and the city layouts from real check-ins, but the two are combined synthetically, and answers are sampled rather than replayed except in Section~\ref{sec:exp-replay}, which covers only the seven densest label sets. \emph{Expert model.} The expert verifies remotely and is summarised by a single cost ratio and, in Section~\ref{sec:exp-expert}, a single accuracy with uniform errors that do not depend on the task. Travel enters the budget only through a linear rate, and the expert's own travel, for on-site verification, is not modelled. \emph{Model dependence.} \ReVO{} plans with one-coin estimates of confidence and worker quality, and these are over-confident (Section~\ref{sec:exp-scen}). Its margin over the best fixed design is smaller on the test sets than on the development sets, and when experts are cheap and worker quality is spatially clustered or drifts, it can fall slightly behind the one-answer design. Recalibrating the model from the verified tasks is not straightforward: verification targets the least confident tasks, where the model is nearly calibrated (predicted \OcLowPred{}, realised \OcLowAct{} in the standard scenario), whereas the over-confidence sits at high confidence (predicted \OcHighPred{}, realised \OcHighAct{}). \emph{Aggregator dependence.} Several comparisons change with the aggregator; we report both and do not claim the stronger version. \emph{Theory.} The closed-form break-even cost is not predictive per data set, and Proposition~\ref{prop:cert} bounds the modelled objective under the one-coin model, not the true accuracy. \emph{Baselines.} All baselines were re-implemented from their papers. The verification baselines have no cost model; at equal budget we gave each the number of answers per task that was best in hindsight. \emph{Planner.} The insertion rule is taken from~\cite{qrp}.
+\textbf{Data and geography.} Most campaigns combine confusion matrices estimated from human answers with simulated dispatch. Check-ins provide realistic locations in two cities, but the original labelers did not travel those routes. Replay preserves the actual reports and which workers supplied them. Its seven sufficiently dense data sets allow fewer alternative assignments than the semi-synthetic setting.
 
-% =====================================================================
+\textbf{Confidence and expert error.} The one-coin planner can overestimate the value of an additional vote when errors are correlated or reliability drifts. In the standard development setting, predicted and observed accuracy are \OcLowPred{} and \OcLowAct{} for low-confidence tasks, versus \OcHighPred{} and \OcHighAct{} at high confidence. Verifying mostly uncertain tasks thus gives limited feedback about the part of the confidence range with the largest error. We assume a fixed remote expert price and examine symmetric expert errors. Task-dependent expertise, on-site expert travel, and nonlinear travel payments require different cost or likelihood models.
+
+\textbf{Scope of comparison.} The certificate in Theorem~\ref{thm:price} applies to a fixed model within one round. It does not guarantee the accuracy of learned worker estimates over a campaign. The closed-form crossover also fails to rank individual data sets reliably. Baselines were reimplemented, and some conclusions depend on the aggregation rule. We report both rules and give fixed designs the benefit of hindsight.
+
 \section{Conclusion}
 
-Without gold, the only feedback about worker quality is agreement with peers, and we showed exactly how that feedback is shaped by the peers rather than by the worker. The resulting loss is one of information, so the remedy is to buy some: expert verification of a few uncertain answers. Once verification is available, sending three workers to every task is no longer the right default; when an expert costs less than roughly ten crowd answers, one answer and a verification budget is more accurate at the same cost and needs a quarter of the travel. \ReVO{} makes this trade-off automatically by pricing verification as an option on every task, and its advantage grows when workers must be paid for the trips that redundancy requires.
+A platform can observe agreement after a visit, but the reliability of that feedback depends on who else was sent. This is the link between spatial assignment and verification: a check can resolve a report that further local votes would leave ambiguous. Pricing that alternative before dispatch gives \ReVO{} a way to allocate one budget across visits and checks. The equal-budget tests show where the choice matters most. Expensive experts favor selective redundancy, whereas cheap experts and miscalibrated worker estimates can favor a simple one-visit design. The deciding quantity is the expected improvement in the final label per unit spent.
 
 \bibliographystyle{IEEEtran}
 \bibliography{references}

@@ -70,15 +70,15 @@ This supplement contains the proofs of the results stated in the main text, the 
 
 \textbf{Proposition~\ref{main-prop:anchor}.} With $x_u=\log|c_u|$ the moment equations read $x_u+x_v=\log|m_{uv}|$ on every edge. On a connected bipartite graph the homogeneous system has the solutions $\pm z$ on the two sides; fixing one $x_u$ forces $z=0$.
 
-\textbf{Proposition~\ref{main-prop:frontier}.} For $r=1$ all tasks look alike and a verified task gains $1-p$. For $r=2$ the two answers disagree with probability $2p(1-p)$ and are then right with probability $1/2$; agreeing pairs are right with probability $p^2/(p^2+(1-p)^2)\ge1/2$, so disagreements are verified first. Solving $p+f(1-p)=p^2(3-2p)$ gives $f=p(2p-1)$, and the two designs cost the same when $1+c_ef=3$.
+\textbf{Theorem~\ref{main-prop:frontier}.} For $r=1$ all tasks look alike and a verified task gains $1-p$. For $r=2$ the two answers disagree with probability $2p(1-p)$ and are then right with probability $1/2$; agreeing pairs are right with probability $p^2/(p^2+(1-p)^2)\ge1/2$, so disagreements are verified first. Solving $p+f(1-p)=p^2(3-2p)$ gives $f=p(2p-1)$, and the two designs cost the same when $1+c_ef=3$.
 
-\textbf{Proposition~\ref{main-prop:expert}.} After the expert answers $a$, the posterior is proportional to $q(y)P_e(a\mid y)$ and the answer has probability $\sum_yq(y)P_e(a\mid y)$, so the expected maximum is $V_e(q)$. For $K=2$ with $q=(m,1-m)$: $V_e=em+\max\bigl(e(1-m),(1-e)m\bigr)$, which equals $m$ when $m\ge e$ and $e$ otherwise. In general the term for $a$ equals $q(a)e$ if that exceeds $\max_yq(y)(1-e)/(K-1)$ and the latter otherwise; if no $a$ other than the current decision passes this test, the terms sum to $\max_yq(y)$. With one answer and $p<e$, a verified task is decided by the expert and is correct with probability $e$, so $\mathrm{acc}(1,f)=p+f(e-p)$; equating with $p^2(3-2p)$ gives $f=p(2p-1)(1-p)/(e-p)$.
+\textbf{Proposition~\ref{main-prop:expert}.} After the expert answers $a$, the posterior is proportional to $q(y)P_e(a\mid y)$ and the answer has probability $\sum_yq(y)P_e(a\mid y)$, so the expected maximum is $V_e(q)$. For $K=2$ with $q=(m,1-m)$: $V_e=em+\max\bigl(e(1-m),(1-e)m\bigr)$, which equals $m$ when $m\ge e$ and $e$ otherwise. In general the term for $a$ equals $q(a)e$ if that exceeds $\max_yq(y)(1-e)/(K-1)$ and the latter otherwise; if no $a$ other than the current decision passes this test, the terms sum to $\max_yq(y)$. With one answer and $p<e$, a verified task is decided by the expert and is correct with probability $e$, so $\mathrm{acc}(1,f)=p+f(e-p)$; equating with $p^2(3-2p)$ gives $f=p(2p-1)(1-p)/(e-p)$. Feasibility requires $f\le1$, equivalently $e\ge p^2(3-2p)$. For $e\le p$ the Bayes decision retains the crowd vote and checking gives no gain.
 
-\textbf{Proposition~\ref{main-prop:mixing}.} Once capacity and travel are dropped, the relaxed problem is a separable resource allocation: each task independently chooses a distribution over actions, subject to an average-cost constraint. Its value is the concave envelope of the action points, attained by mixing at most two adjacent vertices. A fixed design is one such distribution with a common team size, so its value cannot exceed the envelope, and it equals the envelope at $b$ only if the two vertices that carry $b$ share the team size.
+\textbf{Proposition~\ref{main-prop:mixing}.} Once capacity and travel are dropped, the relaxed problem is a separable resource allocation: each task independently chooses a distribution over actions, subject to an average-cost constraint. Its value is the concave envelope of the action points, attained by mixing at most two adjacent vertices. A fixed design is one such distribution with a common team size, so its value cannot exceed the envelope, and equality holds exactly when the convex hull of actions with that single team size attains the same value at a feasible cost. This formulation includes collinear actions on a supporting segment.
 
-\textbf{Corollary~\ref{main-cor:travel}.} Repeat the proof of Proposition~\ref{main-prop:frontier} with the cost of a design equal to $r\kappa_r+c_ef$: equal cost with three answers gives $c_ef=3\kappa_3-\kappa_1$, and the accuracy condition $f=p(2p-1)$ is unchanged.
+\textbf{Corollary~\ref{main-cor:travel}.} Repeat the proof of Theorem~\ref{main-prop:frontier} with the cost of a design equal to $r\kappa_r+c_ef$: equal cost with three answers gives $c_ef=3\kappa_3-\kappa_1$, and the accuracy condition $f=p(2p-1)$ is unchanged.
 
-\textbf{Propositions~\ref{main-prop:option} and~\ref{main-prop:cert}.} For a single task, $\max(m,\,1-\lambda c_e)$ is the larger of the two net values. Adding $\lambda(B-\text{cost})\ge0$ to the objective of any feasible policy and maximising over all policies, feasible or not, gives the bound; the maximisation separates over tasks once capacity and travel are dropped.
+\textbf{Theorem~\ref{main-thm:price}.} The main text proves the certificate. In the enumerated check the empty team contributes its prior accuracy and cannot be verified. The comparison optimizes a two-stage allocation with fixed worker accuracies and a hard budget.
 
 \section{Baselines}\label{app:baselines}
 
@@ -176,6 +176,29 @@ All assignment baselines receive agreement with the task's majority in place of 
 \caption{Travel-inclusive budgets on the New York layout ($\rho$ per km; budget $3+3\rho$ per task).}
 \label{tab:travelnyc}
 \input{generated/tab_travel_nyc.tex}
+\end{table}
+
+\subsection{Allocation, replay, and worker-pool stress tests}
+
+\begin{table}[H]
+\centering\small\setlength{\tabcolsep}{2.5pt}
+\caption{What \ReVO{} buys, by expert cost.}
+\label{tab:adaptiveuse}
+\input{generated/tab_adaptive_use.tex}
+\end{table}
+
+\begin{table}[H]
+\centering\small\setlength{\tabcolsep}{4pt}
+\caption{Replayed real answers (seven test sets; budget of three units per task): accuracy (\%) and paired differences.}
+\label{tab:replay}
+\input{generated/tab_replay.tex}
+\end{table}
+
+\begin{table}[H]
+\centering\small\setlength{\tabcolsep}{4pt}
+\caption{\ReVO{} with harder worker pools (budget of three units per task): accuracy (\%) and paired differences.}
+\label{tab:scenarios}
+\input{generated/tab_scenarios.tex}
 \end{table}
 
 \end{document}
